@@ -51,7 +51,9 @@ Open the frontend. If no administrator exists, the login page links to initial s
 
 ## Database
 
-SQLite file is `backend/prisma/dev.db`. Prisma migrations are in `backend/prisma/migrations`.
+PostgreSQL via Supabase. Set `DATABASE_URL` in `backend/.env` to your Supabase connection string (session pooler, IPv4). Prisma migrations are in `backend/prisma/migrations`.
+
+For local development without Supabase, use a local PostgreSQL instance and set `DATABASE_URL` accordingly.
 
 ## API
 

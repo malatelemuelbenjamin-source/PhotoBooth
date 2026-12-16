@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userRoles   UserRole[]
+  rolePermissions RolePermission[]
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  resource    String
+  action      String
+  description String?
+  createdAt   DateTime @default(now())
+  rolePermissions RolePermission[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  userRoles    UserRole[]
+  auditLogs    AuditLog[]
+  eventsCreated Event[]   @relation("EventCreator")
+  templatesCreated Template[] @relation("TemplateCreator")
+  photosCreated Photo[]   @relation("PhotoCreator")
+  transactions  Transaction[] @relation("TransactionCreator")
+  @@index([email])
+  @@index([isActive])
+}
+
+model ApplicationSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  category    String   @default("general")
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([category])
+}
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  level     String
+  message   String
+  context   String?
+  createdAt DateTime @default(now())
+  @@index([level])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  resource   String
+  resourceId String?
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  @@index([userId])
+  @@index([resource])
+  @@index([createdAt])
+}
+
+// Future-compatible entities (minimal, no business logic in Phase 1)
+model Event {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  startDate   DateTime?
+  endDate     DateTime?
+  status      String   @default("draft")
+  createdBy   String?
+  creator     User?    @relation("EventCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  photos      Photo[]
+  qrSessions  QrSession[]
+  transactions Transaction[]
+  @@index([status])
+  @@index([createdBy])
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  filePath    String?
+  createdBy   String?
+  creator     User?    @relation("TemplateCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([createdBy])
+}
+
+model Photo {
+  id        String   @id @default(cuid())
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  filePath  String
+  createdBy String?
+  creator   User?    @relation("PhotoCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  edits     PhotoEdit[]
+  printJobs PrintJob[]
+  @@index([eventId])
+  @@index([createdBy])
+}
+
+model PhotoEdit {
+  id        String   @id @default(cuid())
+  photoId   String
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  operation String
+  params    String?
+  createdAt DateTime @default(now())
+  @@index([photoId])
+}
+
+model PrintJob {
+  id        String   @id @default(cuid())
+  photoId   String?
+  photo     Photo?   @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  status    String   @default("queued")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status])
+}
+
+model QrSession {
+  id        String   @id @default(cuid())
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  token     String   @unique
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([eventId])
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  amount    Float    @default(0)
+  currency  String   @default("USD")
+  status    String   @default("pending")
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdBy String?
+  creator   User?    @relation("TransactionCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status])
+  @@index([eventId])
+}
